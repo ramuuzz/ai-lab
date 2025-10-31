@@ -5,120 +5,139 @@ from sklearn.model_selection import train_test_split
 from sklearn.metrics import accuracy_score
 import matplotlib.pyplot as plt
 
-# Sigmoid activation function and its derivative
+# -------------------------------
+# Activation functions
+# -------------------------------
+
 def sigmoid(x):
     return 1 / (1 + np.exp(-x))
 
 def sigmoid_derivative(x):
     return x * (1 - x)
 
-# Neural Network Class
-class NeuralNetwork:
-    def __init__(self, input_size, hidden_size, output_size):
-        self.input_size = input_size
-        self.hidden_size = hidden_size
-        self.output_size = output_size
+# -------------------------------
+# Feedforward
+# -------------------------------
 
-        # Initialize weights and biases
-        self.weights_input_hidden = np.random.rand(self.input_size, self.hidden_size) * 0.1
-        self.weights_hidden_output = np.random.rand(self.hidden_size, self.output_size) * 0.1
-        self.bias_hidden = np.random.rand(1, self.hidden_size) * 0.1
-        self.bias_output = np.random.rand(1, self.output_size) * 0.1
+def feedforward(X, weights_input_hidden, bias_hidden, weights_hidden_output, bias_output):
+    hidden_input = np.dot(X, weights_input_hidden) + bias_hidden
+    hidden_output = sigmoid(hidden_input)
 
-    # Feedforward pass
-    def feedforward(self, X):
-        self.hidden_layer_input = np.dot(X, self.weights_input_hidden) + self.bias_hidden
-        self.hidden_layer_output = sigmoid(self.hidden_layer_input)
+    output_input = np.dot(hidden_output, weights_hidden_output) + bias_output
+    output = sigmoid(output_input)
 
-        self.output_layer_input = np.dot(self.hidden_layer_output, self.weights_hidden_output) + self.bias_output
-        self.output = sigmoid(self.output_layer_input)
-        return self.output
+    return hidden_output, output
 
-    # Backpropagation to adjust weights
-    def backpropagate(self, X, y, learning_rate=0.01):
-        # Calculate output layer error
-        output_error = y - self.output
-        output_delta = output_error * sigmoid_derivative(self.output)
+# -------------------------------
+# Backpropagation
+# -------------------------------
 
-        # Calculate hidden layer error
-        hidden_error = output_delta.dot(self.weights_hidden_output.T)
-        hidden_delta = hidden_error * sigmoid_derivative(self.hidden_layer_output)
+def backpropagate(X, y, hidden_output, output, 
+                  weights_input_hidden, bias_hidden, 
+                  weights_hidden_output, bias_output, 
+                  learning_rate=0.01):
 
-        # Update weights and biases
-        self.weights_hidden_output += self.hidden_layer_output.T.dot(output_delta) * learning_rate
-        self.bias_output += np.sum(output_delta, axis=0, keepdims=True) * learning_rate
-        self.weights_input_hidden += X.T.dot(hidden_delta) * learning_rate
-        self.bias_hidden += np.sum(hidden_delta, axis=0, keepdims=True) * learning_rate
+    # Calculate errors
+    output_error = y - output
+    output_delta = output_error * sigmoid_derivative(output)
 
-    # Training the network
-    def train(self, X_train, y_train, epochs=1000, learning_rate=0.01):
-        loss_history = []  # To track loss over epochs
-        for epoch in range(epochs):
-            self.feedforward(X_train)
-            self.backpropagate(X_train, y_train, learning_rate)
+    hidden_error = np.dot(output_delta, weights_hidden_output.T)
+    hidden_delta = hidden_error * sigmoid_derivative(hidden_output)
 
-            # Calculate loss (mean squared error)
-            loss = np.mean(np.square(y_train - self.output))
-            loss_history.append(loss)
+    # Update weights and biases
+    weights_hidden_output += np.dot(hidden_output.T, output_delta) * learning_rate
+    bias_output += np.sum(output_delta, axis=0, keepdims=True) * learning_rate
+    weights_input_hidden += np.dot(X.T, hidden_delta) * learning_rate
+    bias_hidden += np.sum(hidden_delta, axis=0, keepdims=True) * learning_rate
 
-            if epoch % 100 == 0:
-                print(f'Epoch {epoch}, Loss: {loss}')
+    # Return updated parameters
+    return weights_input_hidden, bias_hidden, weights_hidden_output, bias_output
 
-        # Plot loss history to see the learning progress
-        plt.plot(range(epochs), loss_history)
-        plt.xlabel('Epoch')
-        plt.ylabel('Loss')
-        plt.title('Training Loss Over Epochs')
-        plt.show()
+# -------------------------------
+# Training function
+# -------------------------------
 
-    # Predicting class labels
-    def predict(self, X):
-        predictions = self.feedforward(X)
-        return np.argmax(predictions, axis=1)
+def train_network(X_train, y_train, input_size, hidden_size, output_size, epochs=1000, learning_rate=0.01):
+    # Initialize weights and biases
+    weights_input_hidden = np.random.rand(input_size, hidden_size) * 0.1
+    weights_hidden_output = np.random.rand(hidden_size, output_size) * 0.1
+    bias_hidden = np.random.rand(1, hidden_size) * 0.1
+    bias_output = np.random.rand(1, output_size) * 0.1
 
+    loss_history = []
 
-# Function to load and preprocess dataset
+    for epoch in range(epochs):
+        # Forward pass
+        hidden_output, output = feedforward(X_train, weights_input_hidden, bias_hidden, weights_hidden_output, bias_output)
+
+        # Backpropagation
+        weights_input_hidden, bias_hidden, weights_hidden_output, bias_output = backpropagate(
+            X_train, y_train, hidden_output, output,
+            weights_input_hidden, bias_hidden,
+            weights_hidden_output, bias_output,
+            learning_rate
+        )
+
+        # Calculate mean squared error loss
+        loss = np.mean(np.square(y_train - output))
+        loss_history.append(loss)
+
+        if epoch % 100 == 0:
+            print(f"Epoch {epoch}, Loss: {loss:.6f}")
+
+    # Plot the training loss
+    plt.plot(range(epochs), loss_history)
+    plt.xlabel('Epoch')
+    plt.ylabel('Loss')
+    plt.title('Training Loss Over Epochs')
+    plt.show()
+
+    # Return final weights and biases
+    return weights_input_hidden, bias_hidden, weights_hidden_output, bias_output
+
+# -------------------------------
+# Prediction function
+# -------------------------------
+
+def predict(X, weights_input_hidden, bias_hidden, weights_hidden_output, bias_output):
+    _, output = feedforward(X, weights_input_hidden, bias_hidden, weights_hidden_output, bias_output)
+    return np.argmax(output, axis=1)
+
+# -------------------------------
+# Data loading and preprocessing
+# -------------------------------
+
 def load_and_preprocess_data(file_path):
-    # Load dataset
     df = pd.read_csv(file_path)
-
-    # Split features and labels
-    X = df.iloc[:, :-1].values  # All rows, all columns except the last one
-    y = df.iloc[:, -1].values   # All rows, only the last column (target labels)
-
-    # Encode the labels (Iris-setosa, Iris-versicolor, Iris-virginica)
+    X = df.iloc[:, :-1].values
+    y = df.iloc[:, -1].values
     y = pd.get_dummies(y).values
 
-    # Standardize features
     scaler = StandardScaler()
     X = scaler.fit_transform(X)
 
-    # Split the dataset into training and testing sets (80% train, 20% test)
     X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
-
     return X_train, X_test, y_train, y_test
 
-
+# -------------------------------
 # Main execution
+# -------------------------------
+
 if __name__ == "__main__":
-    # Input the path of the dataset
     file_path = "/home/cse-ai-05/Desktop/Maria/Iris.csv"
 
-    # Load and preprocess the data
     X_train, X_test, y_train, y_test = load_and_preprocess_data(file_path)
 
-    # Define the size of the neural network
-    input_size = X_train.shape[1]  # Number of features
-    hidden_size = 5  # Number of neurons in the hidden layer
-    output_size = y_train.shape[1]  # Number of classes
+    input_size = X_train.shape[1]
+    hidden_size = 5
+    output_size = y_train.shape[1]
 
-    # Create and train the neural network
-    nn = NeuralNetwork(input_size, hidden_size, output_size)
-    nn.train(X_train, y_train, epochs=1000, learning_rate=0.01)
+    # Train the network
+    w_ih, b_h, w_ho, b_o = train_network(X_train, y_train, input_size, hidden_size, output_size, epochs=1000, learning_rate=0.01)
 
-    # Test the network
-    y_pred = nn.predict(X_test)
-    y_test_classes = np.argmax(y_test, axis=1)  # Convert one-hot encoding to class labels
+    # Predict on test data
+    y_pred = predict(X_test, w_ih, b_h, w_ho, b_o)
+    y_test_classes = np.argmax(y_test, axis=1)
 
-    accuracy = accuracy_score(y_test_classes, y_pred)
-    print(f"Accuracy on test set: {accuracy * 100:.2f}%")
+    acc = accuracy_score(y_test_classes, y_pred)
+    print(f"Accuracy on test set: {acc * 100:.2f}%")

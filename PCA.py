@@ -4,11 +4,9 @@ import matplotlib.pyplot as plt
 from sklearn.preprocessing import StandardScaler
 from sklearn.decomposition import PCA
 
-df = pd.read_csv('LAB/exp11/Iris.csv')  
-
-X = df.iloc[:, :-1].values     
-y = df.iloc[:, -1].values       
-
+df = pd.read_csv('Iris.csv')  
+X=df.drop(columns=['Species'],axis=1)
+y=df['Species']
 scaler = StandardScaler()
 X_scaled = scaler.fit_transform(X)
 

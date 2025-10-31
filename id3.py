@@ -1,14 +1,18 @@
 import pandas as pd
 from sklearn.tree import DecisionTreeClassifier, plot_tree
 import matplotlib.pyplot as plt
+from sklearn.preprocessing import LabelEncoder
 
-df = pd.read_csv("LAB/exp10/Buy_Computer.csv")
+le=LabelEncoder()
+df = pd.read_csv("Buy_Computer.csv")
 print("Columns in dataset:", df.columns.tolist())
-
-df_encoded = df.apply(lambda col: pd.factorize(col)[0])
-X = df_encoded.drop("Buy_Computer", axis=1)
-y = df_encoded["Buy_Computer"]
-
+# Encode categorical variables (1,2,3 etc)
+for col in df.columns:
+    df[col] = le.fit_transform(df[col])
+print("Encoded DataFrame head:\n", df.head())
+X = df.drop("Buy_Computer", axis=1)
+y = df["Buy_Computer"]
+#if criterion is gini then gini index is used to split the data
 clf = DecisionTreeClassifier(criterion="entropy")
 clf.fit(X, y)
 
